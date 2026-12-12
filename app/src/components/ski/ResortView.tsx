@@ -6,7 +6,7 @@ import type { Resort, SkiData } from "@/lib/types"
 import {
   ASP_DE, ASPECTS, LEVEL_TXT, LWD_URL, PROBLEM, REGION_DE, TEND, WD,
   allClosed, bestDay, cm, codeKind, dayDate, daylightHours, depths, elevTxt, fmt0, fmtT, hourKind, inversion,
-  lawFor, opState, pointData, pointStats, ratingDetail, reportAge, seasonStart, snowline, sumSnow, sunHours, todayStr,
+  lawFor, opState, pointData, pointDepths, pointStats, ratingDetail, reportAge, seasonStart, snowline, sumSnow, sunHours, todayStr,
   tomorrowStr, topData, wxText, KIND_TXT,
 } from "@/lib/model"
 import { AltitudeProfile } from "./AltitudeProfile"
@@ -72,7 +72,7 @@ function RemoveResort({ r, onRemove }: { r: Resort; onRemove: () => void }) {
 /* ---------- Kopf: Schneehöhe groß, Höhenprofil, Neuschnee und Prognose ---------- */
 function Hero({ D, r }: { D: SkiData; r: Resort }) {
   const d = topData(D, r)!, s = pointStats(d)!, P = r.points[r.points.length - 1]
-  const dp = depths(D, r), op = opState(D, r), sl = snowline(s), sun = sunHours(d, s.di)
+  const dp = depths(D, r), pd = pointDepths(D, r), op = opState(D, r), sl = snowline(s), sun = sunHours(d, s.di)
   const T = r.points.length > 1 ? r.points[0] : null
   const stats = r.points.map((_, i) => pointStats(pointData(D, r, i)))
   return (
@@ -103,7 +103,7 @@ function Hero({ D, r }: { D: SkiData; r: Resort }) {
             )}
           </div>
           <p className="text-caption text-muted-foreground">
-            {dp.reported ? "Gemeldet vom Skigebiet." : "Modellwert, das Skigebiet meldet noch nicht."}{" "}
+            {!dp.reported ? "Modellwert, das Skigebiet meldet noch nicht." : T && !dp.talReported ? "Berg gemeldet vom Skigebiet, Tal Modellwert." : "Gemeldet vom Skigebiet."}{" "}
             {P.elev}{"\u00a0"}m{T ? ` und ${T.elev}\u00a0m (${T.name})` : ""}.
           </p>
           <div className="grid grid-cols-2 gap-4 border-t pt-5">
@@ -118,7 +118,7 @@ function Hero({ D, r }: { D: SkiData; r: Resort }) {
           </div>
         </div>
         <div className="-mx-2 sm:mx-0">
-          <AltitudeProfile points={r.points} stats={stats} snowline={sl} />
+          <AltitudeProfile points={r.points} stats={stats} depths={pd.list} mixed={pd.mixed} snowline={sl} />
         </div>
       </div>
     </section>
@@ -208,6 +208,7 @@ function AvalancheSection({ D, r }: { D: SkiData; r: Resort }) {
 
 /* ---------- Jetzt nach Höhe ---------- */
 function NowByAltitude({ D, r }: { D: SkiData; r: Resort }) {
+  const pd = pointDepths(D, r)
   return (
     <Section area="now" title="Jetzt nach Höhe">
       <ul className="hairline">
@@ -225,8 +226,8 @@ function NowByAltitude({ D, r }: { D: SkiData; r: Resort }) {
                 <div className="text-[0.75rem] text-muted-foreground">Böen {fmt0(q.gust)} km/h</div>
               </div>
               <div className="w-14 text-right">
-                <div className="font-semibold">{cm(q.depth)} cm</div>
-                <div className="text-[0.75rem] text-muted-foreground">Schnee</div>
+                <div className="font-semibold">{cm(pd.list[i].value)} cm</div>
+                <div className="text-[0.75rem] text-muted-foreground">{pd.mixed && pd.list[i].model ? "Modell" : "Schnee"}</div>
               </div>
             </li>
           )

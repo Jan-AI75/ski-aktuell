@@ -171,8 +171,24 @@ export function depths(D: SkiData, r: Resort) {
   const st = D.stat?.[r.id]
   const rep = st?.snow && (st.snow.mountain ?? 0) > 0 ? st.snow : null
   const b = pointStats(topData(D, r)), t = r.points.length > 1 ? pointStats(pointData(D, r, 0)) : null
-  if (rep) return { berg: rep.mountain ?? null, tal: rep.valley != null ? rep.valley : t ? t.depth : null, reported: true }
-  return { berg: b ? b.depth : null, tal: t ? t.depth : null, reported: false }
+  if (rep) return {
+    berg: rep.mountain ?? null, tal: rep.valley != null ? rep.valley : t ? t.depth : null,
+    reported: true, bergReported: true, talReported: rep.valley != null,
+  }
+  return { berg: b ? b.depth : null, tal: t ? t.depth : null, reported: false, bergReported: false, talReported: false }
+}
+
+/** Schneehöhe je Messpunkt, aus derselben Quelle wie die große Zahl:
+    Berg (letzter Punkt) und Tal (erster Punkt) laut Meldung, wenn vorhanden; Punkte dazwischen immer Modell.
+    „model“ markiert Modellwerte, „mixed“ sagt, ob das Gebiet für mindestens einen Punkt meldet. */
+export function pointDepths(D: SkiData, r: Resort) {
+  const dp = depths(D, r), n = r.points.length
+  const list = r.points.map((_, i) => {
+    if (i === n - 1) return { value: dp.berg, model: !dp.bergReported }
+    if (n > 1 && i === 0) return { value: dp.tal, model: !dp.talReported }
+    return { value: pointStats(pointData(D, r, i))?.depth ?? null, model: true }
+  })
+  return { list, mixed: list.some((x) => !x.model) }
 }
 
 /* ---------- Bester Skitag ----------

@@ -19,14 +19,15 @@ function useWidth() {
   return [ref, w] as const
 }
 
-export function AltitudeProfile(props: { points: Point[]; stats: (PointStats | null)[]; snowline: number | null }) {
+export interface ProfileDepth { value: number | null; model: boolean }
+type Props = { points: Point[]; stats: (PointStats | null)[]; depths: ProfileDepth[]; mixed: boolean; snowline: number | null }
+
+export function AltitudeProfile(props: Props) {
   const [ref, w] = useWidth()
   return <div ref={ref} className="w-full">{w > 0 && <Profile {...props} W={Math.max(280, w)} />}</div>
 }
 
-function Profile({ points, stats, snowline, W }: {
-  points: Point[]; stats: (PointStats | null)[]; snowline: number | null; W: number
-}) {
+function Profile({ points, stats, depths, mixed, snowline, W }: Props & { W: number }) {
   const H = W < 480 ? 210 : 240, PAD_X = W < 480 ? 44 : 60
   const n = points.length
   const elevs = points.map((p) => p.elev)
@@ -42,7 +43,8 @@ function Profile({ points, stats, snowline, W }: {
     [W * 0.86, y(points[n - 1].elev - 260)], [W, y(points[n - 1].elev - 420)]]
   const path = smooth(ridge)
   const area = `${path} L ${W} ${H} L 0 ${H} Z`
-  const depth = stats.map((s) => s?.depth ?? 0)
+  const depth = depths.map((x) => x.value ?? 0)
+  const depthTxt = (i: number) => `${cm(depths[i]?.value)} cm${mixed && depths[i]?.model ? " (Modell)" : ""}`
   const band = (d: number) => (d <= 0 ? 0 : Math.min(11, 2.5 + d / 12))
   // Abschnitte: linker Rand bis 1. Punkt (Tal), zwischen den Punkten, Gipfel bis rechter Rand
   const cuts = [0, ...xs.slice(1).map((x, i) => (xs[i] + x) / 2), W]
@@ -50,7 +52,7 @@ function Profile({ points, stats, snowline, W }: {
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img"
-      aria-label={`Höhenprofil: ${points.map((p, i) => `${p.name} ${p.elev} m, ${cm(stats[i]?.depth)} cm Schnee`).join("; ")}` +
+      aria-label={`Höhenprofil: ${points.map((p, i) => `${p.name} ${p.elev} m, ${depthTxt(i)} Schnee`).join("; ")}` +
         (snowline != null ? `; Schneefallgrenze etwa ${snowline} m` : "")}>
       <defs>
         <linearGradient id="rock" x1="0" x2="0" y1="0" y2="1">
@@ -92,7 +94,7 @@ function Profile({ points, stats, snowline, W }: {
               {p.name}
             </text>
             <text x={Math.max(70, xs[i])} y={above ? ys[i] - 11 : ys[i] + 39} textAnchor="middle" className="fill-muted-foreground text-[12px] [paint-order:stroke] [stroke:var(--card)] [stroke-width:4px] [stroke-linejoin:round]">
-              {W < 480 ? `${cm(s?.depth)} cm, ${fmtT(s?.temp)}` : `${p.elev} m, ${cm(s?.depth)} cm, ${fmtT(s?.temp)}`}
+              {W < 480 ? `${depthTxt(i)}, ${fmtT(s?.temp)}` : `${p.elev} m, ${depthTxt(i)}, ${fmtT(s?.temp)}`}
             </text>
           </g>
         )
